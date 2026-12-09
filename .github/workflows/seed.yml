@@ -29,9 +29,17 @@ jobs:
           python-version: '3.14'
       - name: Install build tools
         run: |
-          brew install dtc mtools unifdef pkgconf ninja cmake blacktop/tap/ipsw
+          brew install dtc mtools unifdef pkgconf ninja cmake
           xcodebuild -version
           df -h /
+      - name: Install ipsw CLI
+        run: |
+          curl -fsSL -o /tmp/ipsw.tar.gz https://github.com/blacktop/ipsw/releases/download/v3.1.761/ipsw_3.1.761_macOS_x86_64.tar.gz
+          mkdir -p $HOME/.local/bin
+          tar -xzf /tmp/ipsw.tar.gz -C $HOME/.local/bin
+          chmod +x $HOME/.local/bin/ipsw
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          $HOME/.local/bin/ipsw version
       - name: Re-pin the FreeBSD source
         run: |
           lock=device/drivers/Ath12kWifi/tools/source-lock.json
