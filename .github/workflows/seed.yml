@@ -6,9 +6,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-13, macos-15]
+        os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
       UNIXNU_LAB_PASSWORD: ${{ secrets.UNIXNU_LAB_PASSWORD }}
@@ -25,7 +25,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
-      - name: Prepare
+      - name: Re-pin the FreeBSD source
+        run: |
+          lock=device/drivers/Ath12kWifi/tools/source-lock.json
+          url=$(python3 -c "import json;print(json.load(open('$lock'))['freebsd']['url'])")
+          ref=$(python3 -c "import json;print(json.load(open('$lock'))['freebsd']['ref'])")
+          head=$(git ls-remote "$url" "refs/heads/$ref" | cut -f1)
+          echo "freebsd $ref -> $head"
+          python3 -c "import json;p='$lock';d=json.load(open(p));d['freebsd']['commit']='$head';open(p,'w').write(json.dumps(d,indent=2)+chr(10))"
+      - name: Prepare seed
         working-directory: UniXNU
         run: |
           ./unixnu defconfig sheng_macos_defconfig -D ../device --os macos-27
@@ -36,4 +44,4 @@ jobs:
         with:
           name: data-seed
           path: UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime/data.dbr
-          retention-days: 3
+          retention-days: 5
