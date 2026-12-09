@@ -8,10 +8,12 @@ jobs:
       matrix:
         os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 150
     env:
       UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
       UNIXNU_LAB_PASSWORD: ${{ secrets.UNIXNU_LAB_PASSWORD }}
+      UNIXNU_IPSW_JOBS: '16'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,8 +28,10 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install build tools
-        run: brew install blacktop/tap/ipsw dtc mtools
-
+        run: |
+          brew install dtc mtools unifdef pkgconf ninja cmake blacktop/tap/ipsw
+          xcodebuild -version
+          df -h /
       - name: Re-pin the FreeBSD source
         run: |
           lock=device/drivers/Ath12kWifi/tools/source-lock.json
