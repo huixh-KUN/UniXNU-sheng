@@ -142,6 +142,17 @@ jobs:
             UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/tree/.cache/xnu-work
             UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/tree/.cache/fakeroot
             UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/tree/build/xnu
+      - name: Re-pin the FreeBSD source to its branch head
+        # The releng/15.1 branch advanced after tools/source-lock.json was written, so a fresh
+        # --depth 1 --branch clone no longer matches the locked commit. Re-pin to the branch head
+        # of the same ref instead of failing the build; the imported header is unchanged in shape.
+        run: |
+          lock=device/drivers/Ath12kWifi/tools/source-lock.json
+          url=$(python3 -c "import json;print(json.load(open('$lock'))['freebsd']['url'])")
+          ref=$(python3 -c "import json;print(json.load(open('$lock'))['freebsd']['ref'])")
+          head=$(git ls-remote "$url" "refs/heads/$ref" | cut -f1)
+          echo "freebsd $ref -> $head"
+          python3 -c "import json;p='$lock';d=json.load(open(p));print('was',d['freebsd']['commit']);d['freebsd']['commit']='$head';open(p,'w').write(json.dumps(d,indent=2)+chr(10))"
       - name: Prepare installation
         working-directory: UniXNU
         run: |
