@@ -25,6 +25,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
+      - name: Install build tools
+        run: brew install blacktop/tap/ipsw dtc mtools
+
       - name: Re-pin the FreeBSD source
         run: |
           lock=device/drivers/Ath12kWifi/tools/source-lock.json
