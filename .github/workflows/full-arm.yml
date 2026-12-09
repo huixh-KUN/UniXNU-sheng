@@ -1,0 +1,87 @@
+name: full-arm
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 300
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+      UNIXNU_LAB_PASSWORD: ${{ secrets.UNIXNU_LAB_PASSWORD }}
+      UNIXNU_IPSW_JOBS: '16'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: device
+          submodules: recursive
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/UniXNU
+          ref: sheng/outlined-pac
+          path: UniXNU
+      - uses: actions/checkout@v4
+        with:
+          repository: UniXNU/uefi-sheng
+          ref: 4e782bdcb040f3e5b1754b7f11f28a75e1a98871
+          path: uefi-sheng
+          submodules: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Install build tools
+        run: |
+          brew install dtc mtools unifdef pkgconf ninja cmake llvm llvm@22 lld lld@22 glslang shaderc spirv-tools bison openssl@3 zstd
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.98.0 --component rust-src
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+          "$HOME/.cargo/bin/cargo" --version
+          echo "$(brew --prefix llvm@22)/bin" >> $GITHUB_PATH
+          echo "$(brew --prefix lld@22)/bin" >> $GITHUB_PATH
+          echo "$(brew --prefix bison)/bin" >> $GITHUB_PATH
+          python3 - <<'PYTHON'
+          import os, subprocess
+          from pathlib import Path
+          prefix = subprocess.check_output(['brew', '--prefix'], text=True).strip()
+          tc = Path('uefi-toolchain').resolve(); tc.mkdir(exist_ok=True)
+          for name, pkg in (('clang','llvm@22'),('llvm-lib','llvm@22'),('llvm-rc','llvm@22'),('lld-link','lld@22')):
+              (tc / name).symlink_to(Path(prefix) / 'opt' / pkg / 'bin' / name)
+          with Path(os.environ['GITHUB_ENV']).open('a') as f:
+              f.write('CLANG_BIN=' + str(tc) + chr(10))
+          PYTHON
+          xcodebuild -version
+      - name: Install ipsw CLI
+        run: |
+          curl -fsSL -o /tmp/ipsw.tar.gz https://github.com/blacktop/ipsw/releases/download/v3.1.761/ipsw_3.1.761_macOS_x86_64.tar.gz
+          mkdir -p $HOME/.local/bin
+          tar -xzf /tmp/ipsw.tar.gz -C $HOME/.local/bin
+          chmod +x $HOME/.local/bin/ipsw
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+      - name: Re-pin the FreeBSD source
+        run: |
+          lock=device/drivers/Ath12kWifi/tools/source-lock.json
+          url=$(python3 -c "import json;print(json.load(open('$lock'))['freebsd']['url'])")
+          ref=$(python3 -c "import json;print(json.load(open('$lock'))['freebsd']['ref'])")
+          head=$(git ls-remote "$url" "refs/heads/$ref" | cut -f1)
+          echo "freebsd $ref -> $head"
+          python3 -c "import json;p='$lock';d=json.load(open(p));d['freebsd']['commit']='$head';open(p,'w').write(json.dumps(d,indent=2)+chr(10))"
+      - name: Prepare installation
+        working-directory: UniXNU
+        run: |
+          ./unixnu defconfig sheng_macos_defconfig -D ../device --os macos-27
+          ./unixnu fetch --os macos-27
+          python3 ../device/scripts/prepare-macos-install.py
+      - name: Build images
+        working-directory: device
+        run: scripts/package.sh --os macos-27 --uefi ../uefi-sheng --data-ramdisk ../UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime/data.dbr
+      - name: Upload images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: images-intel
+          path: |
+            UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/boot/boot.img
+            UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/payload/payload.img
+            UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/kernel/kernel.macho
+            UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime/data.dbr
+          retention-days: 5
