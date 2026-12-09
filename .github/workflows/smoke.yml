@@ -1,0 +1,16 @@
+name: smoke
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - run: echo "runner ok"; sw_vers; df -h /
+      - uses: actions/checkout@v4
+        with:
+          repository: huixh-KUN/UniXNU
+          ref: sheng/outlined-pac
+          path: core
+      - run: git -C core log -1 --oneline; git -C core rev-parse HEAD
+      - run: echo "done"
