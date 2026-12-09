@@ -31,9 +31,8 @@ jobs:
           python-version: '3.14'
       - name: Install build tools
         run: |
-          brew install dtc mtools unifdef pkgconf ninja cmake llvm llvm@22 lld lld@22 glslang shaderc spirv-tools bison openssl@3 zstd rustup
-          rustup toolchain install 1.98.0 --profile minimal --component rust-src
-          rustup default 1.98.0
+          brew install dtc mtools unifdef pkgconf ninja cmake llvm llvm@22 lld lld@22 glslang shaderc spirv-tools bison openssl@3 zstd
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.98.0 --component rust-src
           echo "$HOME/.cargo/bin" >> $GITHUB_PATH
           "$HOME/.cargo/bin/cargo" --version
           echo "$(brew --prefix llvm@22)/bin" >> $GITHUB_PATH
