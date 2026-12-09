@@ -1,0 +1,39 @@
+name: seed
+on:
+  workflow_dispatch:
+jobs:
+  seed:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-13, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+      UNIXNU_LAB_PASSWORD: ${{ secrets.UNIXNU_LAB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: device
+          submodules: recursive
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/UniXNU
+          ref: sheng/outlined-pac
+          path: UniXNU
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Prepare
+        working-directory: UniXNU
+        run: |
+          ./unixnu defconfig sheng_macos_defconfig -D ../device --os macos-27
+          ./unixnu fetch --os macos-27
+          python3 ../device/scripts/prepare-macos-install.py
+      - name: Upload seed
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-seed
+          path: UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime/data.dbr
+          retention-days: 3
