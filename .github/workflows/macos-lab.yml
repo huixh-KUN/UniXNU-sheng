@@ -142,6 +142,13 @@ jobs:
             UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/tree/.cache/xnu-work
             UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/tree/.cache/fakeroot
             UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/tree/build/xnu
+      - name: Re-pin the FreeBSD source to its branch head
+        run: |
+          lock=device/drivers/Ath12kWifi/tools/source-lock.json
+          url=$(python3 -c "import json;print(json.load(open('$lock'))['freebsd']['url'])")
+          ref=$(python3 -c "import json;print(json.load(open('$lock'))['freebsd']['ref'])")
+          head=$(git ls-remote "$url" "refs/heads/$ref" | cut -f1)
+          python3 -c "import json;p='$lock';d=json.load(open(p));d['freebsd']['commit']='$head';open(p,'w').write(json.dumps(d,indent=2)+chr(10))"
       - name: Prepare installation
         working-directory: UniXNU
         run: |
