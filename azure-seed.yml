@@ -1,0 +1,31 @@
+trigger: none
+pr: none
+
+pool:
+  vmImage: 'macOS-14'
+
+variables:
+  - name: UNIXNU_UNIQUE_CHIP_ID
+    value: $(chipId)
+  - name: UNIXNU_LAB_PASSWORD
+    value: $(labPassword)
+
+steps:
+  - checkout: self
+    submodules: recursive
+
+  - script: |
+      set -e
+      cd $(Agent.BuildDirectory)
+      ln -sfn $(Build.SourcesDirectory) UniXNU-sheng
+      git clone --depth 1 -b sheng/outlined-pac https://github.com/huixh-KUN/UniXNU.git UniXNU
+      cd UniXNU
+      ./unixnu defconfig sheng_macos_defconfig -D ../UniXNU-sheng --os macos-27
+      ./unixnu fetch --os macos-27
+      python3 ../UniXNU-sheng/scripts/prepare-macos-install.py
+    displayName: build macOS Data seed
+
+  - task: PublishPipelineArtifact@1
+    inputs:
+      targetPath: $(Agent.BuildDirectory)/UniXNU/out/sheng/macos-27.3-26C5035r/sheng_macos/runtime/data.dbr
+      artifact: data-seed
